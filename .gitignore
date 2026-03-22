@@ -1,12 +1,16 @@
-
-# Python
+# Python cache
 __pycache__/
 *.pyc
-*.pyo
 
 # Virtual env
 venv/
 .env/
+
+# Models
+*.pt
+
+# Data
+datasets/
 
 # VS Code
 .vscode/
@@ -14,7 +18,3 @@ venv/
 # OS
 .DS_Store
 Thumbs.db
-
-# Models (optional if large)
-*.pt
-
