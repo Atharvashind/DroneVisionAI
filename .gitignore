@@ -1,4 +1,20 @@
-venv/
+
+# Python
 __pycache__/
 *.pyc
+*.pyo
+
+# Virtual env
+venv/
+.env/
+
+# VS Code
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Models (optional if large)
 *.pt
+

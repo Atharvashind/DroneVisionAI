@@ -1,72 +1,51 @@
 import cv2
 from ultralytics import YOLO
-import supervision as sv
 
 
 class DroneVisionDetector:
-    def __init__(self, model_path, target_classes=None, confidence_threshold=0.5):
+    def __init__(self, model_path):
         self.model = YOLO(model_path)
         self.class_names = self.model.names
-        self.target_classes = target_classes
-        self.conf_threshold = confidence_threshold
-
-        # 🔥 Initialize tracker
-        self.tracker = sv.ByteTrack()
 
     def detect(self, frame):
-        results = self.model(frame)[0]
+        # ✅ ENABLE TRACKING
+        results = self.model.track(frame, persist=True)[0]
 
-        # Convert to supervision format
-        detections = sv.Detections.from_ultralytics(results)
+        detections = []
 
-        # Apply tracking
-        detections = self.tracker.update_with_detections(detections)
+        if results.boxes is None:
+            return detections
 
-        annotated_frame = frame.copy()
-        output = []
+        for box in results.boxes:
+            cls_id = int(box.cls[0])
+            conf = float(box.conf[0])
 
-        for i in range(len(detections)):
-            confidence = detections.confidence[i]
-            class_id = detections.class_id[i]
-            tracker_id = detections.tracker_id[i]
-
-            if confidence < self.conf_threshold:
+            # ✅ ONLY PERSON
+            if cls_id != 0:
                 continue
 
-            class_name = self.class_names[class_id]
+            x1, y1, x2, y2 = map(int, box.xyxy[0])
 
-            # Target filter
-            if self.target_classes is not None:
-                if class_name not in self.target_classes:
-                    continue
+            # ✅ STABLE TRACK ID
+            track_id = int(box.id[0]) if box.id is not None else -1
 
-            x1, y1, x2, y2 = map(int, detections.xyxy[i])
+            detections.append({
+                "id": track_id,
+                "class": self.class_names[cls_id],
+                "confidence": conf,
+                "bbox": (x1, y1, x2, y2)
+            })
 
-            detection = {
-                "id": int(tracker_id) if tracker_id is not None else -1,
-                "class": class_name,
-                "confidence": float(confidence),
-                "bbox": {
-                    "x1": x1,
-                    "y1": y1,
-                    "x2": x2,
-                    "y2": y2
-                }
-            }
+        return detections
 
-            output.append(detection)
+    def draw(self, frame, detections):
+        for det in detections:
+            x1, y1, x2, y2 = det["bbox"]
 
-            # Draw box + ID
-            label = f"ID {tracker_id} {class_name} {confidence:.2f}"
-            cv2.rectangle(annotated_frame, (x1, y1), (x2, y2), (0, 255, 0), 2)
-            cv2.putText(
-                annotated_frame,
-                label,
-                (x1, y1 - 10),
-                cv2.FONT_HERSHEY_SIMPLEX,
-                0.5,
-                (0, 255, 0),
-                2
-            )
+            label = f'ID {det["id"]} person {det["confidence"]:.2f}'
 
-        return output, annotated_frame
+            cv2.rectangle(frame, (x1, y1), (x2, y2), (0, 255, 0), 2)
+            cv2.putText(frame, label, (x1, y1 - 10),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 0), 2)
+
+        return frame
