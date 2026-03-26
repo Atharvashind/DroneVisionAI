@@ -8,7 +8,7 @@ class DroneVisionDetector:
         self.class_names = self.model.names
 
     def detect(self, frame):
-        # ✅ ENABLE TRACKING
+        # 🔥 ENABLE TRACKING
         results = self.model.track(frame, persist=True)[0]
 
         detections = []
@@ -26,7 +26,7 @@ class DroneVisionDetector:
 
             x1, y1, x2, y2 = map(int, box.xyxy[0])
 
-            # ✅ STABLE TRACK ID
+            # ✅ TRACK ID
             track_id = int(box.id[0]) if box.id is not None else -1
 
             detections.append({
