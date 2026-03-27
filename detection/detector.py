@@ -1,10 +1,21 @@
 import cv2
+from pathlib import Path
 from ultralytics import YOLO
 
 
 class DroneVisionDetector:
     def __init__(self, model_path):
-        self.model = YOLO(model_path)
+        # model_path can be a local checkpoint (yolov8s.pt) or ultralytics alias (yolov8s)
+        self.model_path = Path(model_path)
+
+        if self.model_path.exists():
+            model_source = str(self.model_path)
+        else:
+            # Auto-download from ultralytics hub using model alias if local file is missing
+            model_alias = self.model_path.stem
+            model_source = model_alias if model_alias else "yolov8s"
+
+        self.model = YOLO(model_source)
         self.class_names = self.model.names
 
     def detect(self, frame):
@@ -31,9 +42,9 @@ class DroneVisionDetector:
 
             detections.append({
                 "id": track_id,
-                "class": self.class_names[cls_id],
+                "class": self.class_names.get(cls_id, "unknown"),
                 "confidence": conf,
-                "bbox": (x1, y1, x2, y2)
+                "bbox": (x1, y1, x2, y2),
             })
 
         return detections
@@ -45,7 +56,14 @@ class DroneVisionDetector:
             label = f'ID {det["id"]} person {det["confidence"]:.2f}'
 
             cv2.rectangle(frame, (x1, y1), (x2, y2), (0, 255, 0), 2)
-            cv2.putText(frame, label, (x1, y1 - 10),
-                        cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 0), 2)
+            cv2.putText(
+                frame,
+                label,
+                (x1, y1 - 10),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.6,
+                (0, 255, 0),
+                2,
+            )
 
         return frame

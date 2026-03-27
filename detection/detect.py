@@ -32,132 +32,154 @@ class PID:
 
 
 API_URL = "http://127.0.0.1:8000/update"
-
-detector = DroneVisionDetector("yolov8s.pt")
-
-cap = cv2.VideoCapture(0)
-
-# 🔥 PID INIT
-pid_x = PID(0.02, 0.00005, 0.01)
-pid_y = PID(0.02, 0.00005, 0.01)
-prev_vx, prev_vy = 0, 0
-alpha = 0.7
-
-locked_id = None
+MODEL_PATH = "yolov8s.pt"  # Local model path; falls back to ultralytics hub alias.
 
 
 def send_command(vx, vy):
     try:
-        requests.post(API_URL, json={"vx": vx, "vy": vy})
-    except:
+        requests.post(API_URL, json={"vx": vx, "vy": vy}, timeout=1.0)
+    except Exception:
+        # API may not be available yet; keep working in detection loop.
         pass
 
 
-while True:
-    ret, frame = cap.read()
-    if not ret:
-        break
+def main():
+    detector = DroneVisionDetector(MODEL_PATH)
 
-    h, w, _ = frame.shape
-    cx, cy = w // 2, h // 2
+    cap = cv2.VideoCapture(0)
+    if not cap.isOpened():
+        raise RuntimeError("Cannot open camera. Verify camera device is connected and available.")
 
-    detections = detector.detect(frame)
+    # 🔥 PID INIT
+    pid_x = PID(0.02, 0.00005, 0.01)
+    pid_y = PID(0.02, 0.00005, 0.01)
+    prev_vx, prev_vy = 0, 0
+    alpha = 0.7
 
-    # ✅ INIT VALUES (IMPORTANT)
-    vx, vy = 0, 0
-    direction = "STABLE"
+    locked_id = None
 
-    target = None
+    while True:
+        ret, frame = cap.read()
+        if not ret:
+            break
 
-    # 🔒 LOCKED TARGET
-    if locked_id is not None:
-        for det in detections:
-            if det["id"] == locked_id:
-                target = det
-                break
+        h, w, _ = frame.shape
+        cx, cy = w // 2, h // 2
 
-    # 🎯 AUTO SELECT
-    if target is None and detections:
-        target = detections[0]
+        detections = detector.detect(frame)
 
-    if target:
-        x1, y1, x2, y2 = target["bbox"]
+        # ✅ INIT VALUES (IMPORTANT)
+        vx, vy = 0, 0
+        direction = "STABLE"
 
-        tx = (x1 + x2) // 2
-        ty = (y1 + y2) // 2
+        target = None
 
-        dx = tx - cx
-        dy = ty - cy
+        # 🔒 LOCKED TARGET
+        if locked_id is not None:
+            for det in detections:
+                if det["id"] == locked_id:
+                    target = det
+                    break
 
-        # 🔥 DEAD ZONE
-        if abs(dx) < 30:
-            dx = 0
-        if abs(dy) < 30:
-            dy = 0
+        # 🎯 AUTO SELECT
+        if target is None and detections:
+            target = detections[0]
 
-        # 🔥 PID raw output
-        raw_vx = pid_x.compute(dx)
-        raw_vy = pid_y.compute(dy)
+        if target:
+            x1, y1, x2, y2 = target["bbox"]
 
-        # 🔥 smoothing
-        vx = int(alpha * prev_vx + (1 - alpha) * raw_vx)
-        vy = int(alpha * prev_vy + (1 - alpha) * raw_vy)
+            tx = (x1 + x2) // 2
+            ty = (y1 + y2) // 2
 
-        prev_vx, prev_vy = vx, vy
+            dx = tx - cx
+            dy = ty - cy
 
-        # 🔥 adaptive scaling
-        error_mag = (dx**2 + dy**2) ** 0.5
-        scale = min(1.5, max(0.5, error_mag / 200))
-        vx = int(vx * scale)
-        vy = int(vy * scale)
+            # 🔥 DEAD ZONE
+            if abs(dx) < 30:
+                dx = 0
+            if abs(dy) < 30:
+                dy = 0
 
-        # 🔥 clamp
-        vx = max(-5, min(5, vx))
-        vy = max(-5, min(5, vy))
+            # 🔥 PID raw output
+            raw_vx = pid_x.compute(dx)
+            raw_vy = pid_y.compute(dy)
 
-        # 🔥 DIRECTION (AFTER PID)
-        if abs(vx) < 1 and abs(vy) < 1:
-            direction = "STABLE"
-        elif abs(dx) > abs(dy):
-            direction = "RIGHT" if vx > 0 else "LEFT"
-        else:
-            direction = "DOWN" if vy > 0 else "UP"
+            # 🔥 smoothing
+            vx = int(alpha * prev_vx + (1 - alpha) * raw_vx)
+            vy = int(alpha * prev_vy + (1 - alpha) * raw_vy)
 
-        # 🔥 DRAW TARGET
-        color = (0, 0, 255) if target["id"] == locked_id else (0, 255, 0)
-        cv2.rectangle(frame, (x1, y1), (x2, y2), color, 3)
+            prev_vx, prev_vy = vx, vy
 
-    # ✅ SEND TO API
-    send_command(vx, vy)
+            # 🔥 adaptive scaling
+            error_mag = (dx**2 + dy**2) ** 0.5
+            scale = min(1.5, max(0.5, error_mag / 200))
+            vx = int(vx * scale)
+            vy = int(vy * scale)
 
-    # 🔥 CROSSHAIR
-    cv2.line(frame, (cx, 0), (cx, h), (255, 0, 0), 2)
-    cv2.line(frame, (0, cy), (w, cy), (255, 0, 0), 2)
+            # 🔥 clamp
+            vx = max(-5, min(5, vx))
+            vy = max(-5, min(5, vy))
 
-    # 🔥 UI TEXT
-    cv2.putText(frame, f"DIR: {direction}", (20, 40),
-                cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 255, 255), 2)
+            # 🔥 DIRECTION (AFTER PID)
+            if abs(vx) < 1 and abs(vy) < 1:
+                direction = "STABLE"
+            elif abs(dx) > abs(dy):
+                direction = "RIGHT" if vx > 0 else "LEFT"
+            else:
+                direction = "DOWN" if vy > 0 else "UP"
 
-    # DRAW ALL DETECTIONS
-    frame = detector.draw(frame, detections)
+            # 🔥 DRAW TARGET
+            color = (0, 0, 255) if target["id"] == locked_id else (0, 255, 0)
+            cv2.rectangle(frame, (x1, y1), (x2, y2), color, 3)
 
-    cv2.imshow("DroneVision Detection", frame)
+        # ✅ SEND TO API
+        send_command(vx, vy)
 
-    key = cv2.waitKey(1)
+        # 🔥 CROSSHAIR
+        cv2.line(frame, (cx, 0), (cx, h), (255, 0, 0), 2)
+        cv2.line(frame, (0, cy), (w, cy), (255, 0, 0), 2)
 
-    # 🔒 LOCK
-    if key == ord('l') and target:
-        locked_id = target["id"]
-        print(f"🔒 Locked ID: {locked_id}")
+        # 🔥 UI TEXT
+        cv2.putText(
+            frame,
+            f"DIR: {direction}",
+            (20, 40),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            1,
+            (0, 255, 255),
+            2,
+        )
 
-    # 🔓 UNLOCK
-    if key == ord('u'):
-        locked_id = None
-        print("🔓 Unlocked")
+        # DRAW ALL DETECTIONS
+        frame = detector.draw(frame, detections)
 
-    # ❌ EXIT
-    if key == ord('q'):
-        break
+        cv2.imshow("DroneVision Detection", frame)
 
-cap.release()
-cv2.destroyAllWindows()
+        key = cv2.waitKey(1)
+
+        # 🔒 LOCK
+        if key == ord("l") and target:
+            locked_id = target["id"]
+            print(f"🔒 Locked ID: {locked_id}")
+
+        # 🔓 UNLOCK
+        if key == ord("u"):
+            locked_id = None
+            print("🔓 Unlocked")
+
+        # ❌ EXIT
+        if key == ord("q"):
+            break
+
+    cap.release()
+    cv2.destroyAllWindows()
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        print("\nDetected keyboard interrupt, exiting gracefully.")
+    except Exception as e:
+        print(f"Error in detection loop: {e}")
+        raise
