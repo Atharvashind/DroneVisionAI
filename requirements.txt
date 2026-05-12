@@ -1,3 +1,4 @@
+# Core drone control & API (existing)
 ultralytics>=8.0.0
 opencv-python>=4.5.5
 fastapi>=0.100.0
@@ -6,3 +7,6 @@ requests>=2.28.0
 numpy>=1.24.0
 airsim>=1.5.0
 msgpack-rpc-python>=0.4.0
+
+# Night Surveillance Module — Phase 1
+# fastapi + uvicorn already listed above (used by drone API too)
