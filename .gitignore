@@ -13,6 +13,10 @@ venv/
 # Data
 datasets/
 
+# Surveillance outputs and test media
+outputs/
+test_videos/
+
 # VS Code
 .vscode/
 
