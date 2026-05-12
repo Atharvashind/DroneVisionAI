@@ -73,6 +73,8 @@ DroneVisionAI/
 
 Real-time human detection in dark/night footage, streamed live to a browser.
 
+![Night Surveillance Phase 1 Demo](assets/demo_phase1.png)
+
 ### Pipeline
 ```
 Webcam / Video → Night Enhancement → YOLOv8 Detection → Alert Overlay → Browser Stream

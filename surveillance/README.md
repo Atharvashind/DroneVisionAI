@@ -2,6 +2,8 @@
 
 Real-time **Night Human Detection System** built on top of DroneVisionAI.
 
+![Night Surveillance Phase 1 Demo](../assets/demo_phase1.png)
+
 ---
 
 ## Structure
