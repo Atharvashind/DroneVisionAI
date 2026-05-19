@@ -1,0 +1,19 @@
+# dataset.yaml
+# YOLOv8 fine-tuning config for Night Human Detection
+# Replace the paths below with your actual dataset location
+#
+# Recommended datasets:
+#   - LLVIP  : https://github.com/bupt-ai-cz/LLVIP
+#   - NightOwls: https://www.nightowls-dataset.org/
+#   - ExDark : https://github.com/cs-chan/Exclusively-Dark-Image-Dataset
+
+path: ../datasets/night_humans   # root folder of your dataset
+train: images/train              # relative to path
+val: images/val                  # relative to path
+
+# Number of classes
+nc: 1
+
+# Class names (person only)
+names:
+  0: person
