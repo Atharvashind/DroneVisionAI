@@ -7,8 +7,9 @@ __pycache__/
 venv/
 .env/
 
-# Models
+# Models — ignore generic weights but track our fine-tuned model
 *.pt
+!models/night_human.pt
 
 # Data
 datasets/

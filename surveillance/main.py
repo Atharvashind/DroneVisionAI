@@ -42,7 +42,7 @@ from surveillance.alerts import draw_alerts, log_detection
 
 
 # ── Constants ─────────────────────────────────────────────────────────────────
-MODEL_PATH     = "yolov8n.pt"
+MODEL_PATH     = "models/night_human.pt"   # fine-tuned night detection model
 CONF_THRESHOLD = 0.5
 # ─────────────────────────────────────────────────────────────────────────────
 
@@ -173,7 +173,7 @@ def run(args: argparse.Namespace) -> None:
     print("=" * 55)
     print(f"[INFO] Video source  : {args.source}")
     print(f"[INFO] Enhancement   : {'OFF' if args.no_enhance else 'ON'} (gamma={args.gamma})")
-    print(f"[INFO] Model         : {MODEL_PATH}  |  Conf: {CONF_THRESHOLD}")
+    print(f"[INFO] Model         : {MODEL_PATH}  (Kaggle fine-tuned)  |  Conf: {CONF_THRESHOLD}")
     print(f"[INFO] Browser stream: http://localhost:{args.port}")
     print("[INFO] Open the URL above in your browser to watch the live feed.")
     print("[INFO] Press Ctrl+C in this terminal to stop.\n")
